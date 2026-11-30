@@ -234,4 +234,240 @@
       font-size: 14px;
       font-weight: 600;
       border: 1.5px solid var(--gold);
-      border-radius:
+      border-radius: 6px;
+      background: #FFFFFF;
+      min-width: 200px;
+      color: var(--text);
+    }
+
+    .btn-gold {
+      background-color: var(--gold);
+      color: var(--navy);
+      border: none;
+      border-radius: 6px;
+      padding: 9px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-gold:hover {
+      background-color: var(--gold-dark);
+      color: #FFFFFF;
+    }
+
+    .feedback {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .state-msg {
+      text-align: center;
+      padding: 32px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="top-banner">
+    <div class="banner-inner">
+      <div class="logo-slot">
+        <img id="logoLeft" alt="PSWD Logo">
+      </div>
+      <div class="title-block">
+        <h1>AICS Verification</h1>
+        <p>Beneficiary Search &amp; Status Update Portal</p>
+      </div>
+      <div class="logo-slot">
+        <img id="logoRight" alt="Province of Sorsogon Seal">
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="search-panel">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search by Last Name, First Name, or Middle Name..."
+        onkeydown="if (event.key === 'Enter') runSearch()"
+      >
+      <button class="btn-primary" onclick="runSearch()">Search</button>
+    </div>
+
+    <div id="resultsArea"></div>
+  </main>
+
+  <datalist id="statusChoices">
+    <option value="Verified">
+    <option value="Pending">
+    <option value="Approved">
+    <option value="For Release">
+    <option value="Released">
+    <option value="Disqualified">
+  </datalist>
+
+  <script>
+    const API_URL = "REPLACE_WITH_YOUR_APPS_SCRIPT_WEB_APP_URL";
+
+    window.addEventListener("DOMContentLoaded", async function () {
+      if (!API_URL || API_URL.includes("REPLACE_WITH_")) return;
+      try {
+        const res = await fetch(`${API_URL}?action=logos`);
+        const data = await res.json();
+        if (data.ok && data.logos) {
+          if (data.logos.pswd) {
+            const left = document.getElementById("logoLeft");
+            left.src = data.logos.pswd;
+            left.style.display = "block";
+          }
+          if (data.logos.seal) {
+            const right = document.getElementById("logoRight");
+            right.src = data.logos.seal;
+            right.style.display = "block";
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load logos:", err);
+      }
+    });
+
+    async function runSearch() {
+      const query = document.getElementById("searchInput").value.trim();
+      const area = document.getElementById("resultsArea");
+
+      if (!query) {
+        area.innerHTML = '<div class="state-msg">Enter a beneficiary name to search.</div>';
+        return;
+      }
+
+      area.innerHTML = '<div class="state-msg">Searching Google Sheet...</div>';
+
+      try {
+        const res = await fetch(`${API_URL}?action=search&q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Search failed");
+        renderRecords(data.records || []);
+      } catch (err) {
+        area.innerHTML = `<div class="state-msg" style="color:#B91C1C;">Error: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderRecords(records) {
+      const area = document.getElementById("resultsArea");
+      area.innerHTML = "";
+
+      if (!records.length) {
+        area.innerHTML = '<div class="state-msg">No matching records found.</div>';
+        return;
+      }
+
+      const summary = document.createElement("div");
+      summary.className = "summary-bar";
+      summary.textContent = `Showing ${records.length} matching record(s)`;
+      area.appendChild(summary);
+
+      records.forEach(function (rec) {
+        const lastName = rec.fields[0] ? rec.fields[0].value : "";
+        const firstName = rec.fields[1] ? rec.fields[1].value : "";
+        const middleName = rec.fields[2] ? rec.fields[2].value : "";
+        const displayName = `${lastName}, ${firstName} ${middleName}`.replace(/^,\s*|\s+$/g, "") || "Beneficiary Record";
+
+        let addressValue = "";
+        let addressHeader = "Address";
+        const otherFields = [];
+
+        rec.fields.slice(3).forEach(function (f) {
+          const lbl = String(f.label || "").trim().toLowerCase();
+          if (lbl === "address" || (lbl.includes("address") && !lbl.includes("guardian"))) {
+            addressValue = f.value;
+            addressHeader = f.label || "Address";
+          } else {
+            otherFields.push(f);
+          }
+        });
+
+        const detailsHtml = otherFields.map(function (f) {
+          return `
+            <div class="info-box">
+              <label>${escapeHtml(f.label)}</label>
+              <div>${escapeHtml(f.value) || "—"}</div>
+            </div>
+          `;
+        }).join("");
+
+        const card = document.createElement("div");
+        card.className = "record-card";
+        card.innerHTML = `
+          <div class="record-header">
+            <div class="client-identity">
+              <div class="record-title">${escapeHtml(displayName)}</div>
+              <div class="address-line">
+                <span class="address-label">${escapeHtml(addressHeader)}:</span> ${escapeHtml(addressValue) || "—"}
+              </div>
+            </div>
+            <span class="row-pill">Row ${rec.rowNumber}</span>
+          </div>
+          <div class="info-grid">${detailsHtml}</div>
+          <div class="edit-bar">
+            <label for="status-${rec.rowNumber}">${escapeHtml(rec.statusLabel)}:</label>
+            <input
+              type="text"
+              list="statusChoices"
+              class="status-field"
+              id="status-${rec.rowNumber}"
+              value="${escapeHtml(rec.status)}"
+            >
+            <button class="btn-gold" onclick="saveRowStatus(${rec.rowNumber}, ${rec.statusColIndex})">
+              Save Status
+            </button>
+            <span class="feedback" id="msg-${rec.rowNumber}"></span>
+          </div>
+        `;
+        area.appendChild(card);
+      });
+    }
+
+    async function saveRowStatus(rowNumber, colIndex) {
+      const inputEl = document.getElementById(`status-${rowNumber}`);
+      const msgEl = document.getElementById(`msg-${rowNumber}`);
+      const newVal = inputEl.value;
+
+      msgEl.style.color = "#0B2559";
+      msgEl.textContent = "Saving...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            rowNumber: rowNumber,
+            status: newVal,
+            colIndex: colIndex
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Save failed");
+
+        msgEl.style.color = "#15803D";
+        msgEl.textContent = "✓ " + data.message;
+        setTimeout(function () { msgEl.textContent = ""; }, 3000);
+      } catch (err) {
+        msgEl.style.color = "#B91C1C";
+        msgEl.textContent = "Save failed: " + err.message;
+      }
+    }
+
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return "";
+      return String(val)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
