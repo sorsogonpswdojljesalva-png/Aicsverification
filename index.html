@@ -310,7 +310,7 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbwokMnk8La1xC5kGWbYM7bitzJPaVEtjBOkkWDgKfL-xmYWKtqrCAtZPlbZz8nb6KEi/exec";
 
     window.addEventListener("DOMContentLoaded", async function () {
-      if (!API_URL || API_URL.includes("REPLACE_WITH_")) return;
+      if (!API_URL || API_URL.includes("https://script.google.com/macros/s/AKfycbwokMnk8La1xC5kGWbYM7bitzJPaVEtjBOkkWDgKfL-xmYWKtqrCAtZPlbZz8nb6KEi/exec")) return;
       try {
         const res = await fetch(`${API_URL}?action=logos`);
         const data = await res.json();
