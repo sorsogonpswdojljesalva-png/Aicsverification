@@ -149,16 +149,38 @@
     .record-header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      gap: 12px;
       padding-bottom: 12px;
       margin-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
 
+    .client-identity {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
     .record-title {
-      font-size: 18px;
+      font-size: 19px;
       font-weight: 700;
       color: var(--navy);
+    }
+
+    .client-address {
+      font-size: 14px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .client-address span {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+      margin-right: 6px;
     }
 
     .row-pill {
@@ -169,6 +191,7 @@
       font-weight: 700;
       padding: 4px 10px;
       border-radius: 999px;
+      white-space: nowrap;
     }
 
     .info-grid {
@@ -282,11 +305,16 @@
   </main>
 
   <datalist id="statusChoices">
-    <option value="SELF">
+    <option value="Verified">
+    <option value="Pending">
+    <option value="Approved">
+    <option value="For Release">
+    <option value="Released">
+    <option value="Disqualified">
   </datalist>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwrOMBeMpdP9tsQWWcYwNOU4ZLz_KzFluQ3roj_MUM4eIlpzbJXNlWXSVNP5SUu54xz/exec";
+    const API_URL = "REPLACE_WITH_YOUR_APPS_SCRIPT_WEB_APP_URL";
 
     window.addEventListener("DOMContentLoaded", async function () {
       if (!API_URL || API_URL.includes("REPLACE_WITH_")) return;
@@ -351,7 +379,22 @@
         const middleName = rec.fields[2] ? rec.fields[2].value : "";
         const displayName = `${lastName}, ${firstName} ${middleName}`.replace(/^,\s*|\s+$/g, "") || "Beneficiary Record";
 
-        const detailsHtml = rec.fields.slice(3).map(function (f) {
+        // Separate client Address so it appears directly below the name
+        let clientAddress = "";
+        let addressLabel = "Address";
+        const otherFields = [];
+
+        rec.fields.slice(3).forEach(function (f) {
+          const lbl = String(f.label || "").trim().toLowerCase();
+          if (lbl === "address" || (lbl.includes("address") && !lbl.includes("guardian"))) {
+            clientAddress = f.value;
+            addressLabel = f.label || "Address";
+          } else {
+            otherFields.push(f);
+          }
+        });
+
+        const detailsHtml = otherFields.map(function (f) {
           return `
             <div class="info-box">
               <label>${escapeHtml(f.label)}</label>
@@ -364,7 +407,10 @@
         card.className = "record-card";
         card.innerHTML = `
           <div class="record-header">
-            <div class="record-title">${escapeHtml(displayName)}</div>
+            <div class="client-identity">
+              <div class="record-title">${escapeHtml(displayName)}</div>
+              <div class="client-address"><span>${escapeHtml(addressLabel)}:</span>${escapeHtml(clientAddress) || "—"}</div>
+            </div>
             <span class="row-pill">Row ${rec.rowNumber}</span>
           </div>
           <div class="info-grid">${detailsHtml}</div>
@@ -396,7 +442,6 @@
       msgEl.textContent = "Saving...";
 
       try {
-        // text/plain avoids CORS preflight issues when calling Google Apps Script from external domains
         const res = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
