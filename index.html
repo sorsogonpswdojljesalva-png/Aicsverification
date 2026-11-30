@@ -156,31 +156,31 @@
       border-bottom: 1px solid var(--border);
     }
 
-    /* Strictly vertical stack: Name on line 1, Address on line 2 */
-    .client-identity {
-      display: block;
-      width: 100%;
+    .client-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
 
-    .record-title {
-      display: block;
+    .client-name {
       font-size: 19px;
       font-weight: 700;
       color: var(--navy);
-      margin-bottom: 6px;
     }
 
-    .address-row {
-      display: block;
+    .address-line {
       font-size: 14px;
       color: var(--text);
       font-weight: 500;
     }
 
-    .address-key {
+    .address-label {
       font-weight: 700;
       color: var(--navy);
-      margin-right: 4px;
+      text-transform: uppercase;
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      margin-right: 6px;
     }
 
     .row-pill {
@@ -233,14 +233,16 @@
       font-size: 14px;
     }
 
-    .status-field {
+    .remarks-field {
       padding: 8px 12px;
       font-size: 14px;
       font-weight: 600;
       border: 1.5px solid var(--gold);
       border-radius: 6px;
       background: #FFFFFF;
-      min-width: 200px;
+      min-width: 240px;
+      flex: 1;
+      max-width: 420px;
       color: var(--text);
     }
 
@@ -282,7 +284,7 @@
       </div>
       <div class="title-block">
         <h1>AICS Verification</h1>
-        <p>Beneficiary Search &amp; Status Update Portal &bull; v3</p>
+        <p>Beneficiary Search &amp; Remarks Update Portal</p>
       </div>
       <div class="logo-slot">
         <img id="logoRight" alt="Province of Sorsogon Seal">
@@ -295,7 +297,7 @@
       <input
         type="text"
         id="searchInput"
-        placeholder="Search by Last Name, First Name, or Middle Name..."
+        placeholder="Search by Client Name..."
         onkeydown="if (event.key === 'Enter') runSearch()"
       >
       <button class="btn-primary" onclick="runSearch()">Search</button>
@@ -304,17 +306,8 @@
     <div id="resultsArea"></div>
   </main>
 
-  <datalist id="statusChoices">
-    <option value="Verified">
-    <option value="Pending">
-    <option value="Approved">
-    <option value="For Release">
-    <option value="Released">
-    <option value="Disqualified">
-  </datalist>
-
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwrOMBeMpdP9tsQWWcYwNOU4ZLz_KzFluQ3roj_MUM4eIlpzbJXNlWXSVNP5SUu54xz/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbwokMnk8La1xC5kGWbYM7bitzJPaVEtjBOkkWDgKfL-xmYWKtqrCAtZPlbZz8nb6KEi/exec";
 
     window.addEventListener("DOMContentLoaded", async function () {
       if (!API_URL || API_URL.includes("REPLACE_WITH_")) return;
@@ -343,7 +336,7 @@
       const area = document.getElementById("resultsArea");
 
       if (!query) {
-        area.innerHTML = '<div class="state-msg">Enter a beneficiary name to search.</div>';
+        area.innerHTML = '<div class="state-msg">Enter a client name to search.</div>';
         return;
       }
 
@@ -374,63 +367,45 @@
       area.appendChild(summary);
 
       records.forEach(function (rec) {
-        const lastName = rec.fields[0] ? rec.fields[0].value : "";
-        const firstName = rec.fields[1] ? rec.fields[1].value : "";
-        const middleName = rec.fields[2] ? rec.fields[2].value : "";
-        const displayName = `${lastName}, ${firstName} ${middleName}`.replace(/^,\s*|\s+$/g, "") || "Beneficiary Record";
-
-        // Find the client's Address field (index 3 by default or any non-guardian address label)
-        let addressValue = "";
-        let addressLabel = "Address";
-        let addressIndex = -1;
-
-        rec.fields.forEach(function (f, idx) {
-          if (idx < 3) return;
-          const lbl = String(f.label || "").trim().toLowerCase();
-          if (addressIndex === -1 && (lbl === "address" || (lbl.includes("address") && !lbl.includes("guardian")))) {
-            addressIndex = idx;
-            addressValue = f.value;
-            addressLabel = f.label || "Address";
-          }
-        });
-
-        const detailsHtml = rec.fields
-          .filter(function (_, idx) { return idx >= 3 && idx !== addressIndex; })
-          .map(function (f) {
-            return `
-              <div class="info-box">
-                <label>${escapeHtml(f.label)}</label>
-                <div>${escapeHtml(f.value) || "—"}</div>
-              </div>
-            `;
-          })
-          .join("");
-
         const card = document.createElement("div");
         card.className = "record-card";
         card.innerHTML = `
           <div class="record-header">
-            <div class="client-identity">
-              <div class="record-title">${escapeHtml(displayName)}</div>
-              <div class="address-row">
-                <span class="address-key">${escapeHtml(addressLabel)}:</span>
-                <span>${escapeHtml(addressValue) || "—"}</span>
+            <div class="client-block">
+              <div class="client-name">${escapeHtml(rec.clientName) || "—"}</div>
+              <div class="address-line">
+                <span class="address-label">${escapeHtml(rec.addressLabel)}:</span>${escapeHtml(rec.address) || "—"}
               </div>
             </div>
             <span class="row-pill">Row ${rec.rowNumber}</span>
           </div>
-          <div class="info-grid">${detailsHtml}</div>
+
+          <div class="info-grid">
+            <div class="info-box">
+              <label>${escapeHtml(rec.noLabel)}</label>
+              <div>${escapeHtml(rec.noValue) || "—"}</div>
+            </div>
+            <div class="info-box">
+              <label>${escapeHtml(rec.guardianLabel)}</label>
+              <div>${escapeHtml(rec.guardian) || "—"}</div>
+            </div>
+            <div class="info-box">
+              <label>${escapeHtml(rec.schoolLabel)}</label>
+              <div>${escapeHtml(rec.school) || "—"}</div>
+            </div>
+          </div>
+
           <div class="edit-bar">
-            <label for="status-${rec.rowNumber}">${escapeHtml(rec.statusLabel)}:</label>
+            <label for="remarks-${rec.rowNumber}">${escapeHtml(rec.remarksLabel)}:</label>
             <input
               type="text"
-              list="statusChoices"
-              class="status-field"
-              id="status-${rec.rowNumber}"
-              value="${escapeHtml(rec.status)}"
+              class="remarks-field"
+              id="remarks-${rec.rowNumber}"
+              value="${escapeHtml(rec.remarks)}"
+              placeholder="Enter remarks..."
             >
-            <button class="btn-gold" onclick="saveRowStatus(${rec.rowNumber}, ${rec.statusColIndex})">
-              Save Status
+            <button class="btn-gold" onclick="saveRemarks(${rec.rowNumber})">
+              Save Remarks
             </button>
             <span class="feedback" id="msg-${rec.rowNumber}"></span>
           </div>
@@ -439,8 +414,8 @@
       });
     }
 
-    async function saveRowStatus(rowNumber, colIndex) {
-      const inputEl = document.getElementById(`status-${rowNumber}`);
+    async function saveRemarks(rowNumber) {
+      const inputEl = document.getElementById(`remarks-${rowNumber}`);
       const msgEl = document.getElementById(`msg-${rowNumber}`);
       const newVal = inputEl.value;
 
@@ -453,8 +428,7 @@
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
             rowNumber: rowNumber,
-            status: newVal,
-            colIndex: colIndex
+            remarks: newVal
           })
         });
         const data = await res.json();
@@ -462,7 +436,7 @@
 
         msgEl.style.color = "#15803D";
         msgEl.textContent = "✓ " + data.message;
-        setTimeout(function () { msgEl.textContent = ""; }, 3000);
+        setTimeout(function () { msgEl.textContent = ""; }, 3500);
       } catch (err) {
         msgEl.style.color = "#B91C1C";
         msgEl.textContent = "Save failed: " + err.message;
