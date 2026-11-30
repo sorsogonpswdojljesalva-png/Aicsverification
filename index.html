@@ -156,27 +156,31 @@
       border-bottom: 1px solid var(--border);
     }
 
+    /* Strictly vertical stack: Name on line 1, Address on line 2 */
     .client-identity {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      display: block;
+      width: 100%;
     }
 
     .record-title {
+      display: block;
       font-size: 19px;
       font-weight: 700;
       color: var(--navy);
+      margin-bottom: 6px;
     }
 
-    .address-line {
+    .address-row {
+      display: block;
       font-size: 14px;
       color: var(--text);
       font-weight: 500;
     }
 
-    .address-label {
+    .address-key {
       font-weight: 700;
       color: var(--navy);
+      margin-right: 4px;
     }
 
     .row-pill {
@@ -278,7 +282,7 @@
       </div>
       <div class="title-block">
         <h1>AICS Verification</h1>
-        <p>Beneficiary Search &amp; Status Update Portal</p>
+        <p>Beneficiary Search &amp; Status Update Portal &bull; v3</p>
       </div>
       <div class="logo-slot">
         <img id="logoRight" alt="Province of Sorsogon Seal">
@@ -375,28 +379,32 @@
         const middleName = rec.fields[2] ? rec.fields[2].value : "";
         const displayName = `${lastName}, ${firstName} ${middleName}`.replace(/^,\s*|\s+$/g, "") || "Beneficiary Record";
 
+        // Find the client's Address field (index 3 by default or any non-guardian address label)
         let addressValue = "";
-        let addressHeader = "Address";
-        const otherFields = [];
+        let addressLabel = "Address";
+        let addressIndex = -1;
 
-        rec.fields.slice(3).forEach(function (f) {
+        rec.fields.forEach(function (f, idx) {
+          if (idx < 3) return;
           const lbl = String(f.label || "").trim().toLowerCase();
-          if (lbl === "address" || (lbl.includes("address") && !lbl.includes("guardian"))) {
+          if (addressIndex === -1 && (lbl === "address" || (lbl.includes("address") && !lbl.includes("guardian")))) {
+            addressIndex = idx;
             addressValue = f.value;
-            addressHeader = f.label || "Address";
-          } else {
-            otherFields.push(f);
+            addressLabel = f.label || "Address";
           }
         });
 
-        const detailsHtml = otherFields.map(function (f) {
-          return `
-            <div class="info-box">
-              <label>${escapeHtml(f.label)}</label>
-              <div>${escapeHtml(f.value) || "—"}</div>
-            </div>
-          `;
-        }).join("");
+        const detailsHtml = rec.fields
+          .filter(function (_, idx) { return idx >= 3 && idx !== addressIndex; })
+          .map(function (f) {
+            return `
+              <div class="info-box">
+                <label>${escapeHtml(f.label)}</label>
+                <div>${escapeHtml(f.value) || "—"}</div>
+              </div>
+            `;
+          })
+          .join("");
 
         const card = document.createElement("div");
         card.className = "record-card";
@@ -404,8 +412,9 @@
           <div class="record-header">
             <div class="client-identity">
               <div class="record-title">${escapeHtml(displayName)}</div>
-              <div class="address-line">
-                <span class="address-label">${escapeHtml(addressHeader)}:</span> ${escapeHtml(addressValue) || "—"}
+              <div class="address-row">
+                <span class="address-key">${escapeHtml(addressLabel)}:</span>
+                <span>${escapeHtml(addressValue) || "—"}</span>
               </div>
             </div>
             <span class="row-pill">Row ${rec.rowNumber}</span>
