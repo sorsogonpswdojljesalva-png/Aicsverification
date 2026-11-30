@@ -233,10 +233,10 @@
       font-size: 14px;
     }
 
-    .remarks-field {
+    .remarks-textbox {
       padding: 8px 12px;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 500;
       border: 1.5px solid var(--gold);
       border-radius: 6px;
       background: #FFFFFF;
@@ -393,16 +393,20 @@
               <label>${escapeHtml(rec.schoolLabel)}</label>
               <div>${escapeHtml(rec.school) || "—"}</div>
             </div>
+            <div class="info-box">
+              <label>${escapeHtml(rec.remarksLabel)}</label>
+              <div id="remarks-display-${rec.rowNumber}">${escapeHtml(rec.remarks) || "—"}</div>
+            </div>
           </div>
 
           <div class="edit-bar">
-            <label for="remarks-${rec.rowNumber}">${escapeHtml(rec.remarksLabel)}:</label>
+            <label for="remarks-input-${rec.rowNumber}">Update ${escapeHtml(rec.remarksLabel)}:</label>
             <input
               type="text"
-              class="remarks-field"
-              id="remarks-${rec.rowNumber}"
-              value="${escapeHtml(rec.remarks)}"
-              placeholder="Enter remarks..."
+              class="remarks-textbox"
+              id="remarks-input-${rec.rowNumber}"
+              value=""
+              placeholder="Type new remarks to overwrite..."
             >
             <button class="btn-gold" onclick="saveRemarks(${rec.rowNumber})">
               Save Remarks
@@ -415,7 +419,8 @@
     }
 
     async function saveRemarks(rowNumber) {
-      const inputEl = document.getElementById(`remarks-${rowNumber}`);
+      const inputEl = document.getElementById(`remarks-input-${rowNumber}`);
+      const displayEl = document.getElementById(`remarks-display-${rowNumber}`);
       const msgEl = document.getElementById(`msg-${rowNumber}`);
       const newVal = inputEl.value;
 
@@ -434,6 +439,8 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "Save failed");
 
+        displayEl.textContent = newVal.trim() ? newVal : "—";
+        inputEl.value = "";
         msgEl.style.color = "#15803D";
         msgEl.textContent = "✓ " + data.message;
         setTimeout(function () { msgEl.textContent = ""; }, 3500);
