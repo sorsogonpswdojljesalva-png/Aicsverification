@@ -395,18 +395,18 @@
             </div>
             <div class="info-box">
               <label>${escapeHtml(rec.remarksLabel)}</label>
-              <div id="remarks-display-${rec.rowNumber}">${escapeHtml(rec.remarks) || "—"}</div>
+              <div id="remarks-display-${rec.rowNumber}"> ${escapeHtml(rec.remarks) || "—"}</div>
             </div>
           </div>
 
           <div class="edit-bar">
-            <label for="remarks-input-${rec.rowNumber}"> ${escapeHtml(rec.remarksLabel)}:</label>
+            <label for="remarks-input-${rec.rowNumber}">Update ${escapeHtml(rec.remarksLabel)}:</label>
             <input
               type="text"
               class="remarks-textbox"
               id="remarks-input-${rec.rowNumber}"
               value=""
-              placeholder="Type new remarks to overwrite..."
+              placeholder=" "
             >
             <button class="btn-gold" onclick="saveRemarks(${rec.rowNumber})">
               Save Remarks
